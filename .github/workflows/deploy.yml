@@ -27,7 +27,7 @@ jobs:
         run: flutter pub get
 
       - name: Build Flutter Web
-        run: flutter build web --release --base-href /football-management_system/
+        run: flutter build web --release --base-href /football-management-system/
 
       - name: Upload website
         uses: actions/upload-pages-artifact@v3
