@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "16735256973",
+    "project_id": "fir-fidkoos",
+    "storage_bucket": "fir-fidkoos.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:16735256973:android:860ef736528171570bbdc4",
+        "android_client_info": {
+          "package_name": "com.example.fidkoos"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCHRNrYTWuEmrHenRhYGXjzOsZGKlp1-X8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
