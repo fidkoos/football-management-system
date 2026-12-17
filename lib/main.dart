@@ -1,10 +1,10 @@
-
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-
 import 'auth.dart';
+import 'firebase_options.dart';
 import 'screens/auth_screen.dart';
+import 'screens/club_picker.dart';
 import 'screens/clubs.dart';
 import 'screens/dashboard.dart';
 import 'screens/fixtures.dart';
@@ -15,21 +15,15 @@ import 'screens/tactics.dart';
 import 'state.dart';
 import 'theme.dart';
 import 'widgets.dart';
-import 'firebase_options.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-
-await Firebase.initializeApp(
-  options: DefaultFirebaseOptions.currentPlatform,
-);
-
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   runApp(
     MultiProvider(
       providers: [
-        ChangeNotifierProvider(
-          create: (_) => AuthState(),
-        ),
+        ChangeNotifierProvider(create: (_) => AuthState()),
+        // The game state follows the signed-in user: it loads/saves their progress in Firestore.
         ChangeNotifierProxyProvider<AuthState, ClubState>(
           create: (_) => ClubState(),
           update: (_, auth, club) {
@@ -57,28 +51,31 @@ class FootballApp extends StatelessWidget {
   }
 }
 
+class _Splash extends StatelessWidget {
+  const _Splash();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Scaffold(
+      backgroundColor: Colors.white,
+      body: AppBackground(child: Center(child: UclLogo(size: 72))),
+    );
+  }
+}
+
 class RootGate extends StatelessWidget {
   const RootGate({super.key});
 
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthState>();
+    final ready = context.select<ClubState, bool>((s) => s.ready);
+    final chosen = context.select<ClubState, bool>((s) => s.clubChosen);
 
-    if (auth.loading) {
-      return const Scaffold(
-        backgroundColor: Colors.white,
-        body: AppBackground(
-          child: Center(
-            child: UclLogo(size: 72),
-          ),
-        ),
-      );
-    }
-
-    if (auth.email == null) {
-      return const AuthScreen();
-    }
-
+    if (auth.loading) return const _Splash();
+    if (auth.email == null) return const AuthScreen();
+    if (!ready) return const _Splash(); // loading the saved game from Firestore
+    if (!chosen) return const ClubPickerScreen(first: true); // new player: choose a club
     return const HomeShell();
   }
 }
@@ -95,6 +92,8 @@ class _HomeShellState extends State<HomeShell> {
 
   @override
   Widget build(BuildContext context) {
+    final clubName = context.select<ClubState, String>((s) => s.clubName);
+
     final pages = <Widget>[
       DashboardScreen(onMatches: () => setState(() => _index = 3)),
       const SquadScreen(),
@@ -103,6 +102,7 @@ class _HomeShellState extends State<HomeShell> {
       const ClubsScreen(),
       const MarketScreen(),
       const FixturesScreen(),
+      ClubPickerScreen(first: false, onChosen: () => setState(() => _index = 0)),
     ];
 
     return Scaffold(
@@ -113,6 +113,7 @@ class _HomeShellState extends State<HomeShell> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               SideNav(
+                club: clubName,
                 index: _index,
                 onTap: (i) => setState(() => _index = i),
                 items: const [
@@ -123,15 +124,13 @@ class _HomeShellState extends State<HomeShell> {
                   NavItem(Icons.shield_rounded, 'Clubs'),
                   NavItem(Icons.swap_horiz_rounded, 'Market'),
                   NavItem(Icons.emoji_events_rounded, 'UCL'),
+                  NavItem(Icons.flag_rounded, 'My Club'),
                 ],
               ),
               Expanded(
                 child: AnimatedSwitcher(
                   duration: const Duration(milliseconds: 300),
-                  child: KeyedSubtree(
-                    key: ValueKey(_index),
-                    child: pages[_index],
-                  ),
+                  child: KeyedSubtree(key: ValueKey(_index), child: pages[_index]),
                 ),
               ),
             ],

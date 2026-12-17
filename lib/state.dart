@@ -53,7 +53,8 @@ class MatchReport {
 }
 
 class ClubState extends ChangeNotifier {
-  final String clubName = clubNameDefault;
+  String clubName = clubNameDefault; // the club this player manages
+  bool clubChosen = true; // false for a brand-new player who has not picked a club yet
   double budget = 400.0;
   String formation = '4-3-3';
   int style = 1;
@@ -72,6 +73,8 @@ class ClubState extends ChangeNotifier {
   bool _canSave = true; // false if loading failed, so we never overwrite a real save
   Timer? _saveTimer;
   String syncStatus = '';
+
+  bool get ready => !_loading;
 
   ClubState() {
     _init();
@@ -93,6 +96,15 @@ class ClubState extends ChangeNotifier {
     for (int i = 0; i < 3; i++) {
       _playRound(i);
     }
+  }
+
+  // Start a new season with another club.
+  void selectClub(String name) {
+    if (!clubInfos.any((c) => c.name == name)) return;
+    clubName = name;
+    clubChosen = true;
+    _init();
+    notifyListeners();
   }
 
   // ---------- Schedule (38 matchdays, everyone plays everyone home & away) ----------
@@ -143,6 +155,8 @@ class ClubState extends ChangeNotifier {
     _saveTimer?.cancel();
     _email = email;
     _canSave = true;
+    clubName = clubNameDefault;
+    clubChosen = true;
     _init(); // fresh defaults first
     if (uid == null) {
       _loading = false;
@@ -155,13 +169,20 @@ class ClubState extends ChangeNotifier {
       if (_uid != uid) return; // the user changed while we were loading
       final data = snap.data();
       if (data != null) {
+        final saved = data['club'];
+        // Old saves without a club field keep the original default club.
+        if (saved is String && clubInfos.any((c) => c.name == saved)) clubName = saved;
+        clubChosen = true;
+        _init();
         _applySaved(data);
         syncStatus = 'Progress loaded ☁️';
+        _loading = false;
+        await _saveNow(); // keeps the document up to date
       } else {
-        syncStatus = 'New save created ☁️';
+        clubChosen = false; // new player: must choose a club first (saved after choosing)
+        syncStatus = '';
+        _loading = false;
       }
-      _loading = false;
-      await _saveNow(); // creates the document for new users
     } catch (e) {
       debugPrint('Firestore load failed: $e');
       _loading = false;
@@ -172,6 +193,7 @@ class ClubState extends ChangeNotifier {
   }
 
   Map<String, dynamic> _encode() => {
+        'club': clubName,
         'budget': budget,
         'formation': formation,
         'style': style,
@@ -258,14 +280,14 @@ class ClubState extends ChangeNotifier {
   }
 
   void _scheduleSave() {
-    if (_uid == null || _loading || !_canSave) return;
+    if (_uid == null || _loading || !_canSave || !clubChosen) return;
     _saveTimer?.cancel();
     _saveTimer = Timer(const Duration(milliseconds: 1500), _saveNow);
   }
 
   Future<void> _saveNow() async {
     final uid = _uid;
-    if (uid == null || !_canSave) return;
+    if (uid == null || !_canSave || !clubChosen) return;
     syncStatus = 'Saving…';
     super.notifyListeners();
     try {
